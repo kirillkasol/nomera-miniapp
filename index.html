@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Номерная Лавка — Поиск по базе VK</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --surface: #121826;
+      --surface-2: #182033;
+      --border: rgba(255, 255, 255, 0.08);
+      --text: #f3f6fc;
+      --muted: #8b96ad;
+      --accent: #2f6fed;
+      --accent-2: #4f8cff;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      margin: 0;
+      padding: 14px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.4;
+    }
+
+    .app {
+      max-width: 680px;
+      margin: 0 auto;
+    }
+
+    .header {
+      background: linear-gradient(145deg, #151e32 0%, #0f1523 100%);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 16px;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .logo {
+      width: 46px;
+      height: 46px;
+      border-radius: 13px;
+      background: linear-gradient(135deg, var(--accent), #1d4ed8);
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      font-size: 16px;
+      letter-spacing: 0.5px;
+      flex-shrink: 0;
+    }
+
+    .header h1 {
+      margin: 0;
+      font-size: 17px;
+      font-weight: 700;
+    }
+
+    .header p {
+      margin: 2px 0 0;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+
+    .seg-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .seg-btn {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 11px;
+      padding: 9px 10px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .seg-btn.active {
+      background: var(--accent);
+      border-color: var(--accent-2);
+      color: #fff;
+    }
+
+    .inputs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .input {
+      width: 100%;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 11px 12px;
+      color: var(--text);
+      font-size: 14px;
+      outline: none;
+    }
+
+    .input:focus {
+      border-color: var(--accent-2);
+    }
+
+    .input.full {
+      grid-column: 1 / -1;
+    }
+
+    .meta-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 10px;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .btn-reset {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      border-radius: 9px;
+      padding: 5px 10px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 14px;
+      margin-bottom: 10px;
+    }
+
+    .card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+      margin-bottom: 6px;
+    }
+
+    .plate {
+      font-size: 18px;
+      font-weight: 800;
+      letter-spacing: 0.4px;
+    }
+
+    .price {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--ok);
+      white-space: nowrap;
+    }
+
+    .tags {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-bottom: 8px;
+    }
+
+    .tag {
+      font-size: 11px;
+      padding: 3px 8px;
+      border-radius: 8px;
+      background: var(--surface-2);
+      color: var(--muted);
+      border: 1px solid var(--border);
+    }
+
+    .text {
+      font-size: 13px;
+      color: #cbd5e1;
+      white-space: pre-line;
+      margin-bottom: 10px;
+    }
+
+    .card-foot {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .link-btn {
+      text-decoration: none;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: #fff;
+      padding: 7px 12px;
+      border-radius: 10px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .empty {
+      text-align: center;
+      padding: 28px 16px;
+      color: var(--muted);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      font-size: 14px;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="header">
+      <div class="logo">НЛ</div>
+      <div>
+        <h1>Номерная Лавка — База VK</h1>
+        <p id="statusText">Загрузка объявлений с 2026 года...</p>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="seg-row" id="regionButtons">
+        <button class="seg-btn active" data-region="ALL">Все</button>
+        <button class="seg-btn" data-region="MSK">Москва</button>
+        <button class="seg-btn" data-region="MO">МО</button>
+      </div>
+
+      <div class="inputs">
+        <input id="digitsInput" class="input" type="text" inputmode="numeric" maxlength="3" placeholder="Цифры (напр. 555)" />
+        <input id="lettersInput" class="input" type="text" maxlength="3" placeholder="Буквы (напр. АМР)" />
+        <input id="plateInput" class="input full" type="text" placeholder="Полный номер или регион (напр. М001ТХ197)" />
+      </div>
+
+      <div class="meta-bar">
+        <span id="countText">Найдено: 0</span>
+        <button class="btn-reset" id="resetBtn" type="button">Сбросить</button>
+      </div>
+    </div>
+
+    <div id="results"></div>
+  </div>
+
+  <script>
+    const API_URL = "https://script.google.com/macros/s/AKfycbwNnxmrW7XIUkJ8VSpsMTjnrp4WlMtIjLr2PJVXXVRdPCPaNbGbbfLlb4fkrC8ybJkPqA/exec";
+
+    const MSK_REGIONS = new Set(["77", "97", "99", "177", "197", "199", "777", "797", "799"]);
+    const MO_REGIONS  = new Set(["50", "90", "150", "190", "750"]);
+
+    const LAT_TO_CYR = {
+      A: "А", B: "В", E: "Е", K: "К", M: "М", H: "Н",
+      O: "О", P: "Р", C: "С", T: "Т", Y: "У", X: "Х"
+    };
+
+    let allItems = [];
+    let regionFilter = "ALL";
+
+    if (window.Telegram && Telegram.WebApp) {
+      Telegram.WebApp.ready();
+      Telegram.WebApp.expand();
+    }
+
+    function normalizeCyr(str) {
+      return String(str || "")
+        .toUpperCase()
+        .replace(/\s+/g, "")
+        .split("")
+        .map(ch => LAT_TO_CYR[ch] || ch)
+        .join("");
+    }
+
+    function extractRegion(plate) {
+      const m = String(plate || "").match(/(\d{2,3})$/);
+      return m ? m[1] : "";
+    }
+
+    function matchesRegion(item) {
+      if (regionFilter === "ALL") return true;
+      const reg = extractRegion(item.plate);
+      if (regionFilter === "MSK") return MSK_REGIONS.has(reg);
+      if (regionFilter === "MO") return MO_REGIONS.has(reg);
+      return true;
+    }
+
+    function render() {
+      const digitsQ = document.getElementById("digitsInput").value.replace(/\D/g, "").trim();
+      const lettersQ = normalizeCyr(document.getElementById("lettersInput").value);
+      const plateQ = normalizeCyr(document.getElementById("plateInput").value);
+
+      const filtered = allItems.filter(item => {
+        if (!matchesRegion(item)) return false;
+
+        const itemDigits = String(item.digits || "").replace(/\D/g, "");
+        const itemLetters = normalizeCyr(item.letters);
+        const itemPlate = normalizeCyr(item.plate);
+
+        if (digitsQ && itemDigits !== digitsQ && !itemDigits.startsWith(digitsQ)) return false;
+        if (lettersQ && !itemLetters.includes(lettersQ)) return false;
+        if (plateQ && !itemPlate.includes(plateQ)) return false;
+
+        return true;
+      });
+
+      document.getElementById("countText").textContent = `Найдено: ${filtered.length}`;
+      const resultsEl = document.getElementById("results");
+
+      if (!filtered.length) {
+        resultsEl.innerHTML = `<div class="empty">Совпадений нет. Попробуйте изменить цифры, буквы или регион.</div>`;
+        return;
+      }
+
+      resultsEl.innerHTML = filtered.slice(0, 100).map(item => {
+        const reg = extractRegion(item.plate);
+        const safeUrl = item.url && /^https?:\/\//i.test(item.url) ? item.url : "#";
+        return `
+          <div class="card">
+            <div class="card-top">
+              <div class="plate">${escapeHtml(item.plate || "Без номера")}</div>
+              <div class="price">${escapeHtml(item.price || "Цена не указана")}</div>
+            </div>
+            <div class="tags">
+              ${item.digits ? `<span class="tag">Цифры: ${escapeHtml(item.digits)}</span>` : ""}
+              ${item.letters ? `<span class="tag">Буквы: ${escapeHtml(item.letters)}</span>` : ""}
+              ${reg ? `<span class="tag">Регион: ${escapeHtml(reg)}</span>` : ""}
+            </div>
+            <div class="text">${escapeHtml(item.text || "")}</div>
+            <div class="card-foot">
+              <span>${escapeHtml(item.date || "")}</span>
+              <a class="link-btn" href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener">Открыть пост</a>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    async function loadData() {
+      const statusEl = document.getElementById("statusText");
+      try {
+        const res = await fetch(API_URL, { cache: "no-store" });
+        const data = await res.json();
+        allItems = Array.isArray(data.items) ? data.items : [];
+        statusEl.textContent = `Загружено записей: ${allItems.length}`;
+        render();
+      } catch (err) {
+        statusEl.textContent = "Не удалось загрузить базу. Проверьте доступ Web App (Anyone) и API_URL.";
+        document.getElementById("results").innerHTML =
+          `<div class="empty">Ошибка загрузки данных из Google Таблицы.</div>`;
+      }
+    }
+
+    document.querySelectorAll("#regionButtons .seg-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("#regionButtons .seg-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        regionFilter = btn.dataset.region;
+        render();
+      });
+    });
+
+    ["digitsInput", "lettersInput", "plateInput"].forEach(id => {
+      document.getElementById(id).addEventListener("input", render);
+    });
+
+    document.getElementById("resetBtn").addEventListener("click", () => {
+      document.getElementById("digitsInput").value = "";
+      document.getElementById("lettersInput").value = "";
+      document.getElementById("plateInput").value = "";
+      regionFilter = "ALL";
+      document.querySelectorAll("#regionButtons .seg-btn").forEach(b => {
+        b.classList.toggle("active", b.dataset.region === "ALL");
+      });
+      render();
+    });
+
+    loadData();
+  </script>
+</body>
+</html>
