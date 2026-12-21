@@ -143,11 +143,23 @@
       justify-content: space-between;
       align-items: flex-start;
       gap: 10px;
-      margin-bottom: 6px;
+      margin-bottom: 8px;
     }
 
-    .plate { font-size: 18px; font-weight: 800; letter-spacing: 0.4px; }
-    .price { font-size: 14px; font-weight: 700; color: var(--ok); white-space: nowrap; }
+    .plate {
+      font-size: 20px;
+      font-weight: 900;
+      letter-spacing: 0.6px;
+      color: var(--text);
+      line-height: 1.2;
+    }
+
+    .price {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--ok);
+      white-space: nowrap;
+    }
 
     .tags { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
     .tag {
@@ -293,24 +305,38 @@
       return isNaN(p) ? 0 : p;
     }
 
+    function extractPlate(item) {
+      const direct = normalizeCyr(item.plate || item.number || "");
+      if (/^[А-Я]\d{3}[А-Я]{2}\d{2,3}$/.test(direct)) return direct;
+      const textNorm = normalizeCyr(item.text || "");
+      const m = textNorm.match(/[А-Я]\d{3}[А-Я]{2}\d{2,3}/);
+      if (m) return m[0];
+      return direct;
+    }
+
     function extractDigits(item) {
-      if (item.digits) return String(item.digits).replace(/\D/g, "");
-      const norm = normalizeCyr(item.plate);
-      const m = norm.match(/^[А-Я](\d{3})[А-Я]{2}\d{2,3}$/);
-      return m ? m[1] : "";
+      const plate = extractPlate(item);
+      const m = plate.match(/^[А-Я](\d{3})[А-Я]{2}\d{2,3}$/);
+      if (m) return m[1];
+      if (item.digits) return String(item.digits).replace(/\D/g, "").slice(0, 3);
+      return "";
     }
 
     function extractLetters(item) {
-      if (item.letters) return normalizeCyr(item.letters);
-      const norm = normalizeCyr(item.plate);
-      const m = norm.match(/^([А-Я])\d{3}([А-Я]{2})\d{2,3}$/);
-      return m ? (m[1] + m[2]) : "";
+      const plate = extractPlate(item);
+      const m = plate.match(/^([А-Я])\d{3}([А-Я]{2})\d{2,3}$/);
+      if (m) return m[1] + m[2];
+      if (item.letters) return normalizeCyr(item.letters).slice(0, 3);
+      return "";
     }
 
     function extractRegion(item) {
-      if (item.region) return String(item.region).replace(/\D/g, "");
-      const m = String(item.plate || "").match(/(\d{2,3})$/);
-      return m ? m[1] : "";
+      const plate = extractPlate(item);
+      const m = plate.match(/(\d{2,3})$/);
+      if (m) return m[1];
+      const rawReg = String(item.region || "").replace(/\D/g, "");
+      if (/^\d{2,3}$/.test(rawReg)) return rawReg;
+      return "";
     }
 
     function matchesRegion(item) {
@@ -331,7 +357,7 @@
 
         const itemDigits = extractDigits(item);
         const itemLetters = extractLetters(item);
-        const itemPlate = normalizeCyr(item.plate);
+        const itemPlate = extractPlate(item);
 
         if (digitsQ && itemDigits !== digitsQ && !itemDigits.startsWith(digitsQ)) return false;
         if (lettersQ && !itemLetters.includes(lettersQ)) return false;
@@ -353,6 +379,7 @@
       const slice = filtered.slice(0, visibleCount);
 
       resultsEl.innerHTML = slice.map(item => {
+        const plate = extractPlate(item);
         const reg = extractRegion(item);
         const digits = extractDigits(item);
         const letters = extractLetters(item);
@@ -361,7 +388,7 @@
         return `
           <div class="card">
             <div class="card-top">
-              <div class="plate">${escapeHtml(item.plate || "Без номера")}</div>
+              <div class="plate">${escapeHtml(plate || "Без номера")}</div>
               <div class="price">${escapeHtml(item.price || "Цена не указана")}</div>
             </div>
             <div class="tags">
