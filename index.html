@@ -305,13 +305,52 @@
       return isNaN(p) ? 0 : p;
     }
 
+    function looksLikePlate(val) {
+      return /^[А-Я]\d{3}[А-Я]{2}\d{2,3}$/.test(normalizeCyr(val));
+    }
+
+    function looksLikePrice(val) {
+      const s = String(val || "").trim();
+      if (!s) return false;
+      if (/₽|руб|тыс|к\b|млн|торг|обмен/i.test(s)) return true;
+      const digits = s.replace(/\D/g, "");
+      return digits.length >= 4;
+    }
+
+    function formatPrice(val) {
+      const s = String(val || "").trim();
+      if (!s) return "Цена не указана";
+      if (/₽|руб/i.test(s)) return s;
+      const digits = s.replace(/\D/g, "");
+      if (digits.length >= 4) {
+        return Number(digits).toLocaleString("ru-RU") + " ₽";
+      }
+      return s;
+    }
+
     function extractPlate(item) {
+      const candidates = [item.plate, item.number, item.text, item.title];
+      for (const c of candidates) {
+        const norm = normalizeCyr(c);
+        const m = norm.match(/[А-Я]\d{3}[А-Я]{2}\d{2,3}/);
+        if (m) return m[0];
+      }
       const direct = normalizeCyr(item.plate || item.number || "");
-      if (/^[А-Я]\d{3}[А-Я]{2}\d{2,3}$/.test(direct)) return direct;
-      const textNorm = normalizeCyr(item.text || "");
-      const m = textNorm.match(/[А-Я]\d{3}[А-Я]{2}\d{2,3}/);
-      if (m) return m[0];
       return direct;
+    }
+
+    function extractPrice(item) {
+      const candidates = [item.price, item.cost, item.region, item.text];
+      for (const c of candidates) {
+        if (c == null) continue;
+        const s = String(c).trim();
+        if (looksLikePlate(s)) continue;
+        if (looksLikePrice(s)) return formatPrice(s);
+      }
+      if (item.price && !/^[А-Я]{2,3}$/i.test(normalizeCyr(item.price))) {
+        return formatPrice(item.price);
+      }
+      return "Цена не указана";
     }
 
     function extractDigits(item) {
@@ -380,6 +419,7 @@
 
       resultsEl.innerHTML = slice.map(item => {
         const plate = extractPlate(item);
+        const price = extractPrice(item);
         const reg = extractRegion(item);
         const digits = extractDigits(item);
         const letters = extractLetters(item);
@@ -389,7 +429,7 @@
           <div class="card">
             <div class="card-top">
               <div class="plate">${escapeHtml(plate || "Без номера")}</div>
-              <div class="price">${escapeHtml(item.price || "Цена не указана")}</div>
+              <div class="price">${escapeHtml(price)}</div>
             </div>
             <div class="tags">
               ${digits ? `<span class="tag">Цифры: ${escapeHtml(digits)}</span>` : ""}
