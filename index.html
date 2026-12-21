@@ -16,7 +16,6 @@
       --accent: #2f6fed;
       --accent-2: #4f8cff;
       --ok: #22c55e;
-      --warn: #f59e0b;
     }
 
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -30,10 +29,7 @@
       line-height: 1.4;
     }
 
-    .app {
-      max-width: 680px;
-      margin: 0 auto;
-    }
+    .app { max-width: 680px; margin: 0 auto; }
 
     .header {
       background: linear-gradient(145deg, #151e32 0%, #0f1523 100%);
@@ -55,21 +51,11 @@
       place-items: center;
       font-weight: 800;
       font-size: 16px;
-      letter-spacing: 0.5px;
       flex-shrink: 0;
     }
 
-    .header h1 {
-      margin: 0;
-      font-size: 17px;
-      font-weight: 700;
-    }
-
-    .header p {
-      margin: 2px 0 0;
-      font-size: 12px;
-      color: var(--muted);
-    }
+    .header h1 { margin: 0; font-size: 17px; font-weight: 700; }
+    .header p { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
 
     .panel {
       background: var(--surface);
@@ -121,13 +107,8 @@
       outline: none;
     }
 
-    .input:focus {
-      border-color: var(--accent-2);
-    }
-
-    .input.full {
-      grid-column: 1 / -1;
-    }
+    .input:focus { border-color: var(--accent-2); }
+    .input.full { grid-column: 1 / -1; }
 
     .meta-bar {
       display: flex;
@@ -135,7 +116,6 @@
       align-items: center;
       font-size: 12px;
       color: var(--muted);
-      margin-bottom: 10px;
       gap: 8px;
       flex-wrap: wrap;
     }
@@ -166,26 +146,10 @@
       margin-bottom: 6px;
     }
 
-    .plate {
-      font-size: 18px;
-      font-weight: 800;
-      letter-spacing: 0.4px;
-    }
+    .plate { font-size: 18px; font-weight: 800; letter-spacing: 0.4px; }
+    .price { font-size: 14px; font-weight: 700; color: var(--ok); white-space: nowrap; }
 
-    .price {
-      font-size: 14px;
-      font-weight: 700;
-      color: var(--ok);
-      white-space: nowrap;
-    }
-
-    .tags {
-      display: flex;
-      gap: 6px;
-      flex-wrap: wrap;
-      margin-bottom: 8px;
-    }
-
+    .tags { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
     .tag {
       font-size: 11px;
       padding: 3px 8px;
@@ -219,6 +183,23 @@
       border-radius: 10px;
       font-size: 12px;
       font-weight: 600;
+    }
+
+    .load-more-wrap {
+      margin: 14px 0 24px;
+      text-align: center;
+    }
+
+    .load-more-btn {
+      width: 100%;
+      background: var(--surface-2);
+      border: 1px solid var(--accent-2);
+      color: #fff;
+      border-radius: 14px;
+      padding: 13px 16px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
     }
 
     .empty {
@@ -262,10 +243,12 @@
     </div>
 
     <div id="results"></div>
+    <div id="loadMoreWrap" class="load-more-wrap"></div>
   </div>
 
   <script>
     const API_URL = "https://script.google.com/macros/s/AKfycbwNnxmrW7XIUkJ8VSpsMTjnrp4WlMtIjLr2PJVXXVRdPCPaNbGbbfLlb4fkrC8ybJkPqA/exec";
+    const PAGE_SIZE = 100;
 
     const MSK_REGIONS = new Set(["77", "97", "99", "177", "197", "199", "777", "797", "799"]);
     const MO_REGIONS  = new Set(["50", "90", "150", "190", "750"]);
@@ -277,6 +260,7 @@
 
     let allItems = [];
     let regionFilter = "ALL";
+    let visibleCount = PAGE_SIZE;
 
     if (window.Telegram && Telegram.WebApp) {
       Telegram.WebApp.ready();
@@ -292,14 +276,46 @@
         .join("");
     }
 
-    function extractRegion(plate) {
-      const m = String(plate || "").match(/(\d{2,3})$/);
+    function parseDateTs(val) {
+      if (!val) return 0;
+      if (val instanceof Date && !isNaN(val.getTime())) return val.getTime();
+      if (typeof val === "number") return val;
+      const str = String(val).trim();
+      const m = str.match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})(?:,?\s+(\d{1,2}):(\d{2})(?::(\d{2}))?)?$/);
+      if (m) {
+        const d = new Date(
+          Number(m[3]), Number(m[2]) - 1, Number(m[1]),
+          Number(m[4] || 0), Number(m[5] || 0), Number(m[6] || 0)
+        );
+        if (!isNaN(d.getTime())) return d.getTime();
+      }
+      const p = Date.parse(str);
+      return isNaN(p) ? 0 : p;
+    }
+
+    function extractDigits(item) {
+      if (item.digits) return String(item.digits).replace(/\D/g, "");
+      const norm = normalizeCyr(item.plate);
+      const m = norm.match(/^[А-Я](\d{3})[А-Я]{2}\d{2,3}$/);
+      return m ? m[1] : "";
+    }
+
+    function extractLetters(item) {
+      if (item.letters) return normalizeCyr(item.letters);
+      const norm = normalizeCyr(item.plate);
+      const m = norm.match(/^([А-Я])\d{3}([А-Я]{2})\d{2,3}$/);
+      return m ? (m[1] + m[2]) : "";
+    }
+
+    function extractRegion(item) {
+      if (item.region) return String(item.region).replace(/\D/g, "");
+      const m = String(item.plate || "").match(/(\d{2,3})$/);
       return m ? m[1] : "";
     }
 
     function matchesRegion(item) {
       if (regionFilter === "ALL") return true;
-      const reg = extractRegion(item.plate);
+      const reg = extractRegion(item);
       if (regionFilter === "MSK") return MSK_REGIONS.has(reg);
       if (regionFilter === "MO") return MO_REGIONS.has(reg);
       return true;
@@ -313,8 +329,8 @@
       const filtered = allItems.filter(item => {
         if (!matchesRegion(item)) return false;
 
-        const itemDigits = String(item.digits || "").replace(/\D/g, "");
-        const itemLetters = normalizeCyr(item.letters);
+        const itemDigits = extractDigits(item);
+        const itemLetters = extractLetters(item);
         const itemPlate = normalizeCyr(item.plate);
 
         if (digitsQ && itemDigits !== digitsQ && !itemDigits.startsWith(digitsQ)) return false;
@@ -326,15 +342,22 @@
 
       document.getElementById("countText").textContent = `Найдено: ${filtered.length}`;
       const resultsEl = document.getElementById("results");
+      const moreWrap = document.getElementById("loadMoreWrap");
 
       if (!filtered.length) {
         resultsEl.innerHTML = `<div class="empty">Совпадений нет. Попробуйте изменить цифры, буквы или регион.</div>`;
+        moreWrap.innerHTML = "";
         return;
       }
 
-      resultsEl.innerHTML = filtered.slice(0, 100).map(item => {
-        const reg = extractRegion(item.plate);
-        const safeUrl = item.url && /^https?:\/\//i.test(item.url) ? item.url : "#";
+      const slice = filtered.slice(0, visibleCount);
+
+      resultsEl.innerHTML = slice.map(item => {
+        const reg = extractRegion(item);
+        const digits = extractDigits(item);
+        const letters = extractLetters(item);
+        const rawUrl = item.link || item.url || "";
+        const safeUrl = /^https?:\/\//i.test(rawUrl) ? rawUrl : "#";
         return `
           <div class="card">
             <div class="card-top">
@@ -342,8 +365,8 @@
               <div class="price">${escapeHtml(item.price || "Цена не указана")}</div>
             </div>
             <div class="tags">
-              ${item.digits ? `<span class="tag">Цифры: ${escapeHtml(item.digits)}</span>` : ""}
-              ${item.letters ? `<span class="tag">Буквы: ${escapeHtml(item.letters)}</span>` : ""}
+              ${digits ? `<span class="tag">Цифры: ${escapeHtml(digits)}</span>` : ""}
+              ${letters ? `<span class="tag">Буквы: ${escapeHtml(letters)}</span>` : ""}
               ${reg ? `<span class="tag">Регион: ${escapeHtml(reg)}</span>` : ""}
             </div>
             <div class="text">${escapeHtml(item.text || "")}</div>
@@ -354,6 +377,22 @@
           </div>
         `;
       }).join("");
+
+      const remaining = filtered.length - slice.length;
+      if (remaining > 0) {
+        const nextChunk = Math.min(PAGE_SIZE, remaining);
+        moreWrap.innerHTML = `
+          <button class="load-more-btn" id="loadMoreBtn" type="button">
+            Показать ещё ${nextChunk} (осталось ${remaining})
+          </button>
+        `;
+        document.getElementById("loadMoreBtn").addEventListener("click", () => {
+          visibleCount += PAGE_SIZE;
+          render();
+        });
+      } else {
+        moreWrap.innerHTML = "";
+      }
     }
 
     function escapeHtml(str) {
@@ -369,7 +408,11 @@
       try {
         const res = await fetch(API_URL, { cache: "no-store" });
         const data = await res.json();
-        allItems = Array.isArray(data.items) ? data.items : [];
+        const rawItems = Array.isArray(data) ? data : (Array.isArray(data.items) ? data.items : []);
+        allItems = rawItems
+          .slice()
+          .sort((a, b) => parseDateTs(b.date) - parseDateTs(a.date));
+        visibleCount = PAGE_SIZE;
         statusEl.textContent = `Загружено записей: ${allItems.length}`;
         render();
       } catch (err) {
@@ -379,17 +422,22 @@
       }
     }
 
+    function onFilterChange() {
+      visibleCount = PAGE_SIZE;
+      render();
+    }
+
     document.querySelectorAll("#regionButtons .seg-btn").forEach(btn => {
       btn.addEventListener("click", () => {
         document.querySelectorAll("#regionButtons .seg-btn").forEach(b => b.classList.remove("active"));
         btn.classList.add("active");
         regionFilter = btn.dataset.region;
-        render();
+        onFilterChange();
       });
     });
 
     ["digitsInput", "lettersInput", "plateInput"].forEach(id => {
-      document.getElementById(id).addEventListener("input", render);
+      document.getElementById(id).addEventListener("input", onFilterChange);
     });
 
     document.getElementById("resetBtn").addEventListener("click", () => {
@@ -400,7 +448,7 @@
       document.querySelectorAll("#regionButtons .seg-btn").forEach(b => {
         b.classList.toggle("active", b.dataset.region === "ALL");
       });
-      render();
+      onFilterChange();
     });
 
     loadData();
